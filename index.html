@@ -3039,7 +3039,16 @@ function toggleAuto() {
 /* ==========================
    MEDITRACK
 ========================== */
+function medicationDay(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+let displayedMedicationDay;
 function renderMeds() {
+  const today = medicationDay();
+  displayedMedicationDay = today;
   const list = document.getElementById('medList');
   if (!meds.length) {
     list.innerHTML = '<li style="text-align:center;padding:24px 0;color:var(--text2);font-size:13px;">No medications yet — add one below.</li>';
@@ -3048,7 +3057,7 @@ function renderMeds() {
   }
   list.innerHTML = meds.map((m,i) => `
     <li class="med-row">
-      <div class="med-check ${m.taken ? 'on' : ''}" onclick="toggleMed(${i})">${m.taken ? '✓' : ''}</div>
+      <div class="med-check ${m.takenDates?.includes(today) ? 'on' : ''}" onclick="toggleMed(${i})">${m.takenDates?.includes(today) ? '✓' : ''}</div>
       <div style="flex:1;">
         <div class="med-nm">${m.name}</div>
         <div class="med-tm">${m.time || 'No time set'}</div>
@@ -3056,7 +3065,7 @@ function renderMeds() {
       <span class="med-rm" onclick="removeMed(${i})">×</span>
     </li>
   `).join('');
-  const taken = meds.filter(m => m.taken).length;
+  const taken = meds.filter(m => m.takenDates?.includes(today)).length;
   const bar = document.getElementById('statBar');
   bar.style.display = 'block';
   bar.textContent = `${taken} of ${meds.length} dose${meds.length !== 1 ? 's' : ''} taken today`;
@@ -3066,7 +3075,7 @@ function addMed() {
   const n = document.getElementById('mName').value.trim();
   const t = document.getElementById('mTime').value;
   if (!n) return;
-  meds.push({ name: n, time: t, taken: false });
+  meds.push({ name: n, time: t, takenDates: [] });
   localStorage.setItem('roos_meds', JSON.stringify(meds));
   renderMeds();
   document.getElementById('mName').value = '';
@@ -3075,7 +3084,9 @@ function addMed() {
 }
 
 function toggleMed(i) {
-  meds[i].taken = !meds[i].taken;
+  const today = medicationDay();
+  const dates = meds[i].takenDates || [];
+  meds[i].takenDates = dates.includes(today) ? dates.filter(day => day !== today) : [...dates, today];
   localStorage.setItem('roos_meds', JSON.stringify(meds));
   renderMeds();
 }
@@ -3651,7 +3662,10 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 ========================== */
 document.getElementById('siteYear').textContent = new Date().getFullYear();
 updateClock();
-setInterval(updateClock, 1000);
+setInterval(() => {
+  updateClock();
+  if (document.getElementById('ov-meds').classList.contains('open') && displayedMedicationDay !== medicationDay()) renderMeds();
+}, 1000);
 applyMode();
 
 // ═══════════════════════════════════════════════

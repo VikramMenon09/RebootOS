@@ -1,4 +1,4 @@
-const CACHE = 'rebootos-v4';
+const CACHE = 'rebootos-v5';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
 const FONT_CACHE = 'rebootos-fonts-v1';
 
@@ -8,10 +8,14 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(k => k !== CACHE && k !== FONT_CACHE).map(k => caches.delete(k)))
-  ));
-  self.clients.claim();
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    const obsolete = keys.filter(key =>
+      /^rebootos-(?:fonts-)?v\d+$/.test(key) && key !== CACHE && key !== FONT_CACHE
+    );
+    await Promise.all(obsolete.map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', e => {
